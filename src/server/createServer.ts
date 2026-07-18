@@ -1,0 +1,14 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { register } from '../tools/registry.js';
+import { echoTool } from '../tools/echo.js';
+
+const SERVER_NAME = 'security-hardened-mcp-server';
+const SERVER_VERSION = '0.1.0';
+
+/** Builds a fresh McpServer with every tool registered. One instance per session. */
+export function createServer(): McpServer {
+  const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
+  // Tool registration loop — add one register() call per tool as milestones land.
+  register(server, echoTool);
+  return server;
+}
