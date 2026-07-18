@@ -84,9 +84,10 @@ export function register<I extends z.ZodRawShape, O extends z.ZodRawShape>(
     // `ToolCallback<I>` stays a deferred conditional type that tsc will not expand
     // and compare structurally against a named type in this context. `as unknown as
     // ToolCallback<I>` is a deliberate, honest bridge across that gap: it is NOT a
-    // proof of equivalence tsc could have made itself (an `as ToolCallback<I>`
-    // single-cast is rejected — verified empirically, see task-5-report.md), so it
-    // must go through `unknown`. This is intentionally the one place in the file
+    // proof of equivalence tsc could have made itself — a single-step `as
+    // ToolCallback<I>` is rejected with TS2352 ("neither type sufficiently
+    // overlaps"), so it must go through `unknown`. This is intentionally the one
+    // place in the file
     // where tsc is trusted rather than convinced; every one of the 12 tools is wired
     // through this exact call, so if `withGuards`'s return shape ever breaks in a
     // way that matters, it must be caught by the adversarial/integration tests
