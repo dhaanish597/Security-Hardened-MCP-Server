@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer, ToolCallback } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { ToolDef, ToolContext } from '../types.js';
 import { getContext } from '../security/context.js';
@@ -79,11 +79,18 @@ export function register<I extends z.ZodRawShape, O extends z.ZodRawShape>(
     },
     // Same deferred-conditional-type gap as GuardedToolCallback above, one level up:
     // `registerTool`'s `cb` parameter is `ToolCallback<InputArgs>`, which TS cannot
-    // structurally compare against our concretely-shaped GuardedToolCallback<I> while
-    // `I` is still a naked (unresolved) generic parameter of `register` itself. The
-    // two are structurally equivalent for every concrete `I extends z.ZodRawShape`;
-    // this assertion (between equivalent types, not `any`) bridges the gap tsc can't
-    // prove on its own.
-    withGuards(tool) as Parameters<McpServer['registerTool']>[2],
+    // structurally verify against our concretely-shaped GuardedToolCallback<I> while
+    // `I` is still a naked (unresolved) generic parameter of `register` itself —
+    // `ToolCallback<I>` stays a deferred conditional type that tsc will not expand
+    // and compare structurally against a named type in this context. `as unknown as
+    // ToolCallback<I>` is a deliberate, honest bridge across that gap: it is NOT a
+    // proof of equivalence tsc could have made itself (an `as ToolCallback<I>`
+    // single-cast is rejected — verified empirically, see task-5-report.md), so it
+    // must go through `unknown`. This is intentionally the one place in the file
+    // where tsc is trusted rather than convinced; every one of the 12 tools is wired
+    // through this exact call, so if `withGuards`'s return shape ever breaks in a
+    // way that matters, it must be caught by the adversarial/integration tests
+    // driving a real MCP client (CLAUDE.md §8), not by this assertion.
+    withGuards(tool) as unknown as ToolCallback<I>,
   );
 }
