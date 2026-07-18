@@ -1,0 +1,28 @@
+services:
+  mcp:
+    build: .
+    image: security-hardened-mcp-server:latest
+    ports:
+      - "3000:3000"
+    environment:
+      MODE: http
+      PORT: "3000"
+      LOG_LEVEL: info
+    # Explicit resource envelope. 1.0 CPU + 512 MiB is a deliberately modest, reproducible
+    # ceiling so M5 load-test numbers have a known, falsifiable breaking point (CLAUDE.md §9).
+    # Both the compose-v2 top-level keys and deploy.resources are set for portability.
+    cpus: 1.0
+    mem_limit: 512m
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
+    restart: unless-stopped
