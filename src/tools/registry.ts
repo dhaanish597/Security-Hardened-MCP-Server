@@ -60,6 +60,12 @@ export function withGuards<I extends z.ZodRawShape, O extends z.ZodRawShape>(
       const validated = validateOutput(tool.outputSchema, output);
       // 7. sanitize output — strip control chars + cap string length (M1). T13 untrusted-content
       //    wrapping is OUT OF SCOPE this milestone (deferred to M4).
+      //    NOTE (forward-looking, not a behavior change): step 6 (output validate) runs BEFORE
+      //    step 7 (sanitize), so a future tool whose sanitization could mutate a value below a
+      //    schema constraint (e.g. a `.regex()` or `.min()` length) would have the SDK's own
+      //    post-return validation throw on the SANITIZED value, since that check happens after
+      //    this pipeline returns `sanitized` as `structuredContent`. Worth revisiting when M4
+      //    adds `url_metadata` (a content-returning tool where sanitization is likely to matter).
       const sanitized = sanitizeOutput(validated);
       // 8. TODO(M2/M3): emit prom-client metric + structured audit log line.
       return {

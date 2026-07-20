@@ -22,7 +22,5 @@ jobs:
       - run: npm run test:adversarial
       - run: npm run test:coverage
       # CLAUDE.md §8 requires CI to run: typecheck, lint, unit, integration, adversarial,
-      # `npm audit`, gitleaks. M0 has no adversarial tests, security controls, or committed
-      # secrets surface yet, so those steps are added as their pieces land:
-      #   - tests/adversarial/*  → from M1 onward (`npm run test:adversarial`)
+      # `npm audit`, gitleaks. adversarial (T05) and coverage are live as of M1. Still missing:
       #   - `npm audit --omit=dev` + gitleaks → wired when auth/tools introduce that surface.

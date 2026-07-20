@@ -1,4 +1,4 @@
-import { ToolError } from './guardHelpers.js';
+import { INPUT_TOO_COMPLEX_CODE, ToolError } from './guardHelpers.js';
 
 /** Caps for one user-supplied JSON value walked by the guard. */
 export interface ComplexityLimits {
@@ -33,7 +33,7 @@ const CONTAINER_OVERHEAD_BYTES = 2;
 /** Raised when a user-supplied JSON value exceeds a complexity cap (schema-of-death defense). */
 export class SchemaComplexityError extends ToolError {
   constructor(message: string) {
-    super('input_too_complex', message);
+    super(INPUT_TOO_COMPLEX_CODE, message);
     this.name = 'SchemaComplexityError';
   }
 }

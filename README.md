@@ -20,7 +20,9 @@ requestId → originCheck → bodyLimit → auth → httpRateLimit → concurren
               → withGuards: authz → rate limit → arg cap → timeout
                 → output validate → sanitize → audit
 ```
-(In M0 only `requestId` and body parsing are live; the rest are ordered stubs.)
+(As of M1, `withGuards` steps 4/6/7/9 — arg byte cap, output validate, sanitize, and
+structured error mapping — are live. The Express-layer middleware chain above
+`McpServer dispatch` is still ordered stubs beyond `requestId` and body parsing.)
 
 ## Tools (12 planned)
 

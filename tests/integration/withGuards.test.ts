@@ -9,6 +9,7 @@ import {
   ToolError,
   enforceInputByteCap,
   sanitizeOutput,
+  MAX_ARGS_DEPTH,
   MAX_OUTPUT_STRING_CHARS,
 } from '../../src/tools/lib/guardHelpers.js';
 import type { ToolDef } from '../../src/types.js';
@@ -174,6 +175,25 @@ describe('M1 Task 1: guardHelpers units', () => {
     }
     expect(code).toBe('arguments_too_large');
     expect(() => enforceInputByteCap({ a: 1 }, LARGE_CAP_BYTES, 'fixture_good')).not.toThrow();
+  });
+
+  it('enforceInputByteCap throws input_too_complex (not a crash, not arguments_too_large) past MAX_ARGS_DEPTH', () => {
+    // Regression test for the final-review finding: z.unknown() tool fields (e.g. json_validate's
+    // schema/data) bypass Zod's shape validation, so args reaching enforceInputByteCap can be
+    // arbitrarily deep. Without assertBoundedArgsDepth running first, a payload this deep — but
+    // well under LARGE_CAP_BYTES — would instead reach the raw JSON.stringify call below and
+    // crash with a native, uncaught RangeError. Built iteratively (never native recursion), same
+    // convention as this file's other nested fixtures.
+    let deep: unknown = 'leaf';
+    for (let i = 0; i < MAX_ARGS_DEPTH + 50; i += 1) deep = { child: deep };
+
+    let code = '';
+    try {
+      enforceInputByteCap(deep, LARGE_CAP_BYTES, 'fixture_good');
+    } catch (err) {
+      if (err instanceof ToolError) code = err.code;
+    }
+    expect(code).toBe('input_too_complex');
   });
 
   it('sanitizeOutput strips control chars, preserves whitespace, and caps length recursively', () => {

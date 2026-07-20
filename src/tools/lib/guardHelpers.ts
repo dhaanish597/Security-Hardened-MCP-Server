@@ -11,6 +11,13 @@ export const INTERNAL_ERROR_CODE = 'internal_error';
 export const INTERNAL_ERROR_MESSAGE = 'Internal tool error.';
 /** withGuards step 7: hard cap (chars) on any single output string after control-char stripping. */
 export const MAX_OUTPUT_STRING_CHARS = 100_000;
+/** withGuards step 4 precondition: generic nesting-depth ceiling, far above any tool's real
+ * shape (json_validate's own finer-grained schema/data limits are 32/64) but well below the
+ * depth at which JSON.stringify's native recursion throws RangeError (empirically ~5000). */
+export const MAX_ARGS_DEPTH = 500;
+/** Shared with jsonSchemaGuard.ts's SchemaComplexityError so both "too deep" paths (this
+ * generic pre-check and the tool-specific complexity guard) report the same client-safe code. */
+export const INPUT_TOO_COMPLEX_CODE = 'input_too_complex';
 
 /**
  * C0/C1 control characters to strip from output strings, EXCLUDING tab (\t),
@@ -24,7 +31,7 @@ const CONTROL_CHARS = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g;
  * A structured, CLIENT-SAFE tool error. Its `code` and `message` are intentionally safe to
  * surface to the calling agent: they must never carry stack traces, file paths, or other
  * internals. withGuards step 9 renders it as `{"error":{"code","message"}}`. Subclasses pass
- * a specific `code` (e.g. M1 Task 2's `SchemaComplexityError` calls `super('input_too_complex', …)`).
+ * a specific `code` (e.g. M1 Task 2's `SchemaComplexityError` calls `super(INPUT_TOO_COMPLEX_CODE, …)`).
  */
 export class ToolError extends Error {
   readonly code: string;
@@ -37,11 +44,42 @@ export class ToolError extends Error {
 }
 
 /**
+ * withGuards step 4 precondition: bound nesting depth with an EXPLICIT STACK (never native
+ * recursion) before enforceInputByteCap's JSON.stringify walk below. Tools with z.unknown()
+ * fields (e.g. json_validate) bypass Zod's shape validation, so args can be arbitrarily deep;
+ * without this, an extreme-depth payload well under any byte cap crashes JSON.stringify's own
+ * native recursion with a RangeError before a tool's finer-grained complexity guard (if any)
+ * ever runs — surfacing as a generic internal_error instead of the correctly-labeled
+ * input_too_complex. This ceiling is intentionally generous (MAX_ARGS_DEPTH) so it never
+ * interferes with a tool's own tighter limits; it only stops truly pathological depth.
+ */
+function assertBoundedArgsDepth(value: unknown, toolName: string): void {
+  const stack: Array<{ node: unknown; depth: number }> = [{ node: value, depth: 1 }];
+  while (stack.length > 0) {
+    const frame = stack.pop();
+    if (frame === undefined) break; // unreachable (length checked); satisfies noUncheckedIndexedAccess
+    const { node, depth } = frame;
+    if (depth > MAX_ARGS_DEPTH) {
+      throw new ToolError(
+        INPUT_TOO_COMPLEX_CODE,
+        `Arguments for tool "${toolName}" exceed the maximum nesting depth.`,
+      );
+    }
+    if (Array.isArray(node)) {
+      for (const child of node) stack.push({ node: child, depth: depth + 1 });
+    } else if (node !== null && typeof node === 'object') {
+      for (const child of Object.values(node)) stack.push({ node: child, depth: depth + 1 });
+    }
+  }
+}
+
+/**
  * withGuards step 4 (CLAUDE.md §3, T04): reject when the serialized arguments exceed the
  * tool's byte cap. Unknown keys are already rejected upstream by the SDK's strict input parse
  * (see registry.register), so `args` is the validated input the handler will actually process.
  */
 export function enforceInputByteCap(args: unknown, maxInputBytes: number, toolName: string): void {
+  assertBoundedArgsDepth(args, toolName);
   const bytes = Buffer.byteLength(JSON.stringify(args ?? null), 'utf8');
   if (bytes > maxInputBytes) {
     throw new ToolError(
