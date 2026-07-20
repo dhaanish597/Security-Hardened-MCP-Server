@@ -13,7 +13,7 @@ adversarial test exists and fails if the control is removed.
 | T02 | Forged / malformed / revoked token | hashed store, constant-time compare, revocation list | `T02_token_forgery.test.ts` | OPEN |
 | T03 | Scope escalation (valid token, forbidden tool) | `requiredScope` check in `withGuards` | `T03_scope_escalation.test.ts` | OPEN |
 | T04 | Oversized payload DoS | body limit + per-tool arg byte cap | `T04_oversized_input.test.ts` | OPEN |
-| T05 | Malformed / extra / wrong-typed args | `.strict()` Zod on every input | `T05_schema_rejection.test.ts` | OPEN |
+| T05 | Malformed / extra / wrong-typed args | `.strict()` Zod on every input | `T05_schema_rejection.test.ts` | CLOSED |
 | T06 | SSRF via `url_metadata` | host allow-list, block IP literals + private/link-local ranges, `redirect: 'manual'` | `T06_ssrf.test.ts` | OPEN |
 | T07 | DNS rebinding / TOCTOU on resolved IP | resolve → validate IP → connect to pinned IP with `Host` header | `T07_dns_rebinding.test.ts` | OPEN |
 | T08 | ReDoS via `regex_test` | worker thread + hard timeout + pattern length cap | `T08_redos.test.ts` | OPEN |
@@ -25,5 +25,4 @@ adversarial test exists and fails if the control is removed.
 | T14 | Tool poisoning / description tampering | tool manifest hash pinned in a test; descriptions are static, never user-supplied | `T14_tool_poisoning.test.ts` | OPEN |
 | T15 | Session hijack / rebinding on Streamable HTTP | CSPRNG session id, bound to principal, `Origin`/`Host` validation, localhost bind in dev | `T15_session_binding.test.ts` | OPEN |
 
-_All rows OPEN as of M0. M0 ships no security controls; it establishes the
-architecture (middleware chain, withGuards pipeline) those controls slot into._
+_T05 CLOSED in M1: `.strict()` Zod objects are handed to the SDK so unknown/extra keys are rejected against the raw JSON-RPC arguments (not stripped), output is strict-validated (withGuards step 6), and errors are internal-detail-free (step 9). `T05_schema_rejection.test.ts` fails when `.strict()` (input) or the json_validate complexity guard is removed — verified by the delete-the-control drill in the M1 PR. All other rows remain OPEN (auth T01–T03/T12 → M2; guards/limits T04/T11 → M3; T06–T10/T13–T15 → M4)._

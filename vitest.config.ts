@@ -8,8 +8,11 @@ export default defineConfig({
       provider: 'v8',
       reportsDirectory: './coverage',
       include: ['src/**/*.ts'],
-      // CLAUDE.md §8 mandates an 80% floor on src/security/ and src/tools/lib/.
-      // Those dirs are empty in M0; thresholds are enabled as they fill in M2–M4.
+      // CLAUDE.md §8: 80% floor. src/tools/lib/ is first populated in M1 and is enforced now.
+      // src/security/ gains its floor in M2, when auth code + tests exercise its helpers.
+      thresholds: {
+        'src/tools/lib/**/*.ts': { statements: 80, branches: 80, functions: 80, lines: 80 },
+      },
     },
   },
 });
